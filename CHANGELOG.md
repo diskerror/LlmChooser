@@ -2,6 +2,13 @@
 
 Branches: features land on `dev`; bug fixes go to `master` and are merged into `dev`.
 
+## 0.9.1 — 2026-11-29
+
+- Fix: a running server could be reported lost (and orphaned by a second start)
+  when the host was too short of memory to fork `kill`/`ps`. Liveness checks now
+  use `posix_kill()` and `/proc` on Linux; `start()` takes back an instance whose
+  saved PID is still ours.
+
 ## 0.9.0 — 2026-11-26
 
 First tagged release. Web dashboard + CLI for running llama.cpp `llama-server`
