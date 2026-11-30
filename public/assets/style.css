@@ -155,10 +155,12 @@ details > .field-row:first-of-type { border-top: none; }
 .control .default { color: var(--muted); font-size: .85em; }
 /* checkbox group (spec_type): one headed line per family ("Draft:",
    "N-gram:"), boxes packed close; they wrap only when the window is narrow */
-.control .multi { display: flex; flex-direction: column; gap: .2rem; }
+.control .multi { display: flex; flex-direction: column; gap: .2rem;
+	flex: 1; max-width: 32rem; min-width: 8rem; box-sizing: border-box; /* same box as the selects */
+	padding: .2rem .4rem; border: 1px solid var(--line); background: var(--panel); }
 .control .multi-group { display: flex; align-items: baseline; gap: .5rem; }
 .control .multi-head { flex: 0 0 4.2em; color: var(--muted); }
-.control .multi-items { display: flex; flex-wrap: wrap; gap: .15rem .7rem; }
+.control .multi-items { display: flex; flex-wrap: wrap; gap: .13rem 1.4rem; }
 .control .multi label { white-space: nowrap; }
 /* setting with no effect for the current choices (still editable, still saved) */
 .field-row.inactive, .control .multi label.inactive { opacity: .45; }
