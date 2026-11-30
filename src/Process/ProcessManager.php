@@ -50,6 +50,18 @@ final readonly class ProcessManager
 			return $existing;
 		}
 
+		// Marked in error because its process could not be found, yet it is
+		// ours and alive now: the earlier check was wrong (e.g. a transient
+		// failure). Take it back instead of starting a second copy, which
+		// would also fail admission against its own memory.
+		if ($existing !== null && self::lostProcess($existing) && $this->isOurs($existing)) {
+			error_log("LlmChooser: {$preset_id}: recovered PID {$existing->pid} (was: {$existing->message})");
+			return $this->state->update(static function ($c) use ($preset_id): void {
+				$c[$preset_id]->status  = Instance::LOADING; // refresh() confirms READY
+				$c[$preset_id]->message = 'recovered after a failed process check';
+			})[$preset_id];
+		}
+
 		// An instance in error may still have a live process (e.g. "not ready
 		// after 600s" only gives up waiting; it does not kill the server).
 		// Replacing its state entry would orphan that process, so stop it.
@@ -195,9 +207,10 @@ final readonly class ProcessManager
 				if (!$i->isLive()) {
 					continue;
 				}
-				if (!$this->isOurs($i)) {
+				if (($why = $this->whyNotOurs($i)) !== null) {
+					error_log("LlmChooser: {$i->preset_id}: PID {$i->pid} {$why}; marked error");
 					$i->status  = Instance::ERROR;
-					$i->message = 'process exited' . $this->tailOfLog($i);
+					$i->message = self::MSG_EXITED . $this->tailOfLog($i);
 					continue;
 				}
 				[$state] = $this->health->check($i->host, $i->port, 1.0);
@@ -323,9 +336,10 @@ final readonly class ProcessManager
 				if (!$i->isLive()) {
 					continue;
 				}
-				if (!$this->isOurs($i)) {
+				if (($why = $this->whyNotOurs($i)) !== null) {
+					error_log("LlmChooser: {$i->preset_id}: PID {$i->pid} {$why}; marked error");
 					$i->status  = Instance::ERROR;
-					$i->message = 'process not found (LlmChooser or host restarted?)';
+					$i->message = self::MSG_NOT_FOUND;
 				}
 			}
 		});
@@ -521,11 +535,34 @@ final readonly class ProcessManager
 	 */
 	private function isOurs(Instance $i): bool
 	{
+		return $this->whyNotOurs($i) === null;
+	}
+
+	/** null when the PID is ours, else the reason (for the log). */
+	private function whyNotOurs(Instance $i): ?string
+	{
 		if (!$this->proc->isAlive($i->pid)) {
-			return false;
+			return 'not alive';
 		}
 		$cmdline = $this->proc->commandLine($i->pid);
-		return $cmdline !== null && str_contains($cmdline, '--port ' . $i->port);
+		if ($cmdline === null) {
+			return 'alive but command line unreadable';
+		}
+		if (!str_contains($cmdline, '--port ' . $i->port)) {
+			return "alive but not on --port {$i->port} (" . substr($cmdline, 0, 120) . ')';
+		}
+		return null;
+	}
+
+	/** Messages set when a recorded process failed the isOurs() check. */
+	private const MSG_NOT_FOUND = 'process not found (LlmChooser or host restarted?)';
+	private const MSG_EXITED    = 'process exited';
+
+	/** Was this instance put in error because its process check failed? */
+	private static function lostProcess(Instance $i): bool
+	{
+		return $i->status === Instance::ERROR
+			&& (str_starts_with($i->message, self::MSG_NOT_FOUND) || str_starts_with($i->message, self::MSG_EXITED));
 	}
 
 	/** @return bool true if still alive when the wait ran out */

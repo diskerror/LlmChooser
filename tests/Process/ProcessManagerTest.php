@@ -179,6 +179,48 @@ class ProcessManagerTest extends TestCase
         $this->assertSame(Instance::ERROR, $this->state->get('p1')->status);
     }
 
+    public function test_start_recovers_a_live_instance_wrongly_marked_lost(): void
+    {
+        // A failed process check (e.g. fork failure under memory pressure)
+        // once marked a running server in error; the next start() then
+        // dropped the record and tried a second copy, orphaning the first.
+        $i = $this->pm->start('p1');
+        $this->pm->waitUntilReady('p1', 10);
+        foreach (['process not found (LlmChooser or host restarted?)', 'process exited'] as $msg) {
+            $this->state->update(static function ($c) use ($msg): void {
+                $c['p1']->status  = Instance::ERROR;
+                $c['p1']->message = $msg;
+            });
+            $again = $this->pm->start('p1');
+            $this->assertSame($i->pid, $again->pid, "no second process after '{$msg}'");
+            $this->assertTrue($again->isLive());
+            $this->assertTrue((new ProcessControl())->isAlive($i->pid));
+        }
+        $this->assertSame(Instance::READY, $this->pm->waitUntilReady('p1', 10)->status);
+    }
+
+    public function test_start_still_replaces_a_dead_lost_instance(): void
+    {
+        $i = $this->pm->start('p1');
+        $this->pm->waitUntilReady('p1', 10);
+        (new ProcessControl())->signal($i->pid, 'KILL');
+        usleep(300000);
+        $this->pm->reconcile();
+        $this->assertSame(Instance::ERROR, $this->state->get('p1')->status);
+
+        $new = $this->pm->start('p1');
+        $this->assertNotSame($i->pid, $new->pid);
+    }
+
+    public function test_process_control_reads_own_process_without_ps(): void
+    {
+        $pc = new ProcessControl();
+        $this->assertTrue($pc->isAlive(getmypid()));
+        $this->assertStringContainsString('phpunit', (string)$pc->commandLine(getmypid()));
+        $this->assertFalse($pc->isAlive(0));
+        $this->assertNull($pc->commandLine(0));
+    }
+
     public function test_pid_reuse_protection(): void
     {
         // This very PHPUnit process recorded as a "server" on a port it does
