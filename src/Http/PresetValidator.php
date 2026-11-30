@@ -76,6 +76,34 @@ final class PresetValidator
 			}
 		}
 
+		if ($p->args->spec_ngram_mod_n_min < 1) {
+			$errors['args.spec_ngram_mod_n_min'] = 'At least 1';
+		}
+		if ($p->args->spec_ngram_mod_n_max < $p->args->spec_ngram_mod_n_min) {
+			$errors['args.spec_ngram_mod_n_max'] = 'Must not be below the minimum';
+		}
+		if ($p->args->spec_ngram_mod_n_match < 1) {
+			$errors['args.spec_ngram_mod_n_match'] = 'At least 1';
+		}
+
+		// Comma-separated multi-choice fields: every item allowed, no
+		// repeats, no empty items. '' means off; there is no "none" value.
+		foreach (FieldHints::MULTI as $field => $allowed) {
+			$raw = trim((string)$p->args->{$field});
+			if ($raw === '') {
+				continue;
+			}
+			$items = FieldHints::multiItems($raw);
+			if (count($items) !== count(explode(',', $raw))) {
+				$errors['args.' . $field] = 'Empty item in the list';
+			} elseif (count($items) !== count(array_unique($items))) {
+				$errors['args.' . $field] = 'A value is listed twice';
+			} elseif (($bad = array_values(array_diff($items, $allowed))) !== []) {
+				$errors['args.' . $field] = 'Not an allowed value: ' . implode(', ', $bad)
+					. (in_array('none', $bad, true) ? " (leave it empty for off)" : '');
+			}
+		}
+
 		// Template-specific reasoning_effort enum (Phase 13). Runs AFTER the
 		// generic SELECT loop so the more informative family message wins
 		// when a value is outside both domains. Unknown families (and

@@ -23,20 +23,90 @@ final class FieldHints
 		'cache_type_k'     => self::CACHE_TYPES,
 		'cache_type_v'     => self::CACHE_TYPES,
 		'split_mode'       => ['none', 'layer', 'row', 'tensor'],
-		'spec_type'        => ['none', 'draft-simple', 'draft-eagle3', 'draft-mtp', 'draft-dflash', 'draft-dspark',
-		                       'ngram-simple', 'ngram-map-k', 'ngram-map-k4v', 'ngram-mod', 'ngram-cache'],
 		'reasoning_effort' => ['default', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
 		'fit'              => ['on', 'off'],
 		'lazy_mode'        => ['auto', 'on', 'off'],
 		'load_mode'        => ['auto', 'none', 'mmap', 'mlock', 'mmap+mlock', 'dio'],
 	];
 
+	/**
+	 * field => allowed values for a comma-separated multi-choice field
+	 * (rendered as a checkbox group). The stored value is a string: the
+	 * chosen values joined with ',' in this list's order, or '' when nothing
+	 * is chosen (then the flag is not sent at all). llama-server's
+	 * --spec-type takes such a list.
+	 */
+	public const MULTI = [
+		'spec_type' => ['draft-simple', 'draft-eagle3', 'draft-mtp', 'draft-dflash', 'draft-dspark',
+		                'ngram-simple', 'ngram-map-k', 'ngram-map-k4v', 'ngram-mod', 'ngram-cache'],
+	];
+
+	/**
+	 * Split a stored multi value into its items (trimmed, empties dropped).
+	 *
+	 * @return list<string>
+	 */
+	public static function multiItems(string $value): array
+	{
+		return array_values(array_filter(array_map('trim', explode(',', $value)), static fn(string $s): bool => $s !== ''));
+	}
+
+	/**
+	 * Join chosen items into the stored form, in MULTI order; unknown items
+	 * keep their place at the end so validation can still report them.
+	 *
+	 * @param list<string> $items
+	 */
+	public static function multiJoin(string $field, array $items): string
+	{
+		$items   = array_values(array_unique(self::multiItems(implode(',', $items))));
+		$known   = array_values(array_intersect(self::MULTI[$field] ?? [], $items));
+		$unknown = array_values(array_diff($items, self::MULTI[$field] ?? []));
+		return implode(',', array_merge($known, $unknown));
+	}
+
+	/**
+	 * field => [multi field, item prefix]: the field only takes effect when an
+	 * item of that multi field starting with the prefix is chosen. The form
+	 * greys the row out otherwise (the value is kept and still saved) and
+	 * CommandBuilder only sends the flag then.
+	 */
+	public const ACTIVE_IF = [
+		'spec_draft_n_max'       => ['spec_type', 'draft-'],
+		'spec_ngram_mod_n_min'   => ['spec_type', 'ngram-mod'],
+		'spec_ngram_mod_n_max'   => ['spec_type', 'ngram-mod'],
+		'spec_ngram_mod_n_match' => ['spec_type', 'ngram-mod'],
+	];
+
+	/**
+	 * field => [item prefix => group heading]: the checkbox group renders one
+	 * line per prefix, headed, with the prefix stripped from each label
+	 * ("Draft: simple mtp …"). The stored values keep the full names.
+	 */
+	public const MULTI_GROUPS = [
+		'spec_type' => ['draft-' => 'Draft:', 'ngram-' => 'N-gram:'],
+	];
+
+	/** Multi items that need a draft model file (model_draft_path). */
+	public const NEEDS_DRAFT_PREFIX = 'draft-';
+
+	/** True when $value (a stored multi list) has an item starting with $prefix. */
+	public static function hasItemPrefix(string $value, string $prefix): bool
+	{
+		foreach (self::multiItems($value) as $item) {
+			if (str_starts_with($item, $prefix)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** group label => list of field names; groups render in this order */
 	public const GROUPS = [
 		'Context & memory' => ['ctx_size', 'n_predict', 'batch_size', 'ubatch_size', 'flash_attn', 'cache_type_k', 'cache_type_v', 'parallel', 'no_context_shift', 'fit', 'lazy_mode', 'load_mode', 'threads'],
 		'GPU'              => ['n_gpu_layers', 'split_mode', 'tensor_split', 'main_gpu'],
 		'Sampling'         => ['temp', 'top_k', 'top_p', 'min_p', 'repeat_penalty', 'repeat_last_n', 'presence_penalty', 'frequency_penalty', 'seed'],
-		'Speculative'      => ['spec_type', 'spec_draft_n_max'],
+		'Speculative'      => ['spec_type', 'spec_draft_n_max', 'spec_ngram_mod_n_min', 'spec_ngram_mod_n_max', 'spec_ngram_mod_n_match'],
 		'Chat'             => ['alias', 'jinja', 'reasoning_effort'],
 		'Other'            => ['extra_flags'],
 	];

@@ -20,7 +20,7 @@ class PresetArgsTest extends TestCase
         $this->assertSame(-1, $args->seed);
         $this->assertTrue($args->no_context_shift);
         $this->assertTrue($args->jinja);
-        $this->assertSame('none', $args->spec_type);
+        $this->assertSame('', $args->spec_type);
         $this->assertSame(16, $args->spec_draft_n_max);
         $this->assertSame(64, $args->repeat_last_n);
         $this->assertSame('on', $args->fit);

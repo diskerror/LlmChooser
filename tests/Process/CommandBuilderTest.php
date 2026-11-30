@@ -85,6 +85,54 @@ class CommandBuilderTest extends TestCase
         $this->assertSame('2', $argv[$i + 3]);
     }
 
+    public function test_spec_type_list_is_passed_through_without_spaces(): void
+    {
+        $cmd  = $this->builder->build(
+            new Preset(['id' => 'p1', 'model_path' => '/m.gguf', 'args' => ['spec_type' => 'draft-mtp, ngram-mod', 'spec_draft_n_max' => 2]]),
+            $this->engine(),
+            5850
+        );
+        $argv = $cmd->argv;
+        $i    = array_search('--spec-type', $argv, true);
+        $this->assertSame('draft-mtp,ngram-mod', $argv[$i + 1]);
+    }
+
+    public function test_size_flags_follow_their_method_family(): void
+    {
+        $argv = fn(string $t): array => $this->builder->build(
+            new Preset(['id' => 'p1', 'model_path' => '/m.gguf', 'args' => ['spec_type' => $t,
+                'spec_draft_n_max' => 2, 'spec_ngram_mod_n_min' => 8, 'spec_ngram_mod_n_max' => 32, 'spec_ngram_mod_n_match' => 12]]),
+            $this->engine(), 5850)->argv;
+
+        $mod = $argv('ngram-mod');
+        $this->assertNotContains('--spec-draft-n-max', $mod);
+        $i = array_search('--spec-ngram-mod-n-min', $mod, true);
+        $this->assertSame(['--spec-ngram-mod-n-min', '8', '--spec-ngram-mod-n-max', '32', '--spec-ngram-mod-n-match', '12'],
+            array_slice($mod, $i, 6));
+
+        $mtp = $argv('draft-mtp');
+        $this->assertContains('--spec-draft-n-max', $mtp);
+        $this->assertNotContains('--spec-ngram-mod-n-min', $mtp);
+
+        $both = $argv('draft-mtp,ngram-mod');
+        $this->assertContains('--spec-draft-n-max', $both);
+        $this->assertContains('--spec-ngram-mod-n-match', $both);
+
+        $simple = $argv('ngram-simple');
+        $this->assertNotContains('--spec-draft-n-max', $simple);
+        $this->assertNotContains('--spec-ngram-mod-n-min', $simple);
+    }
+
+    public function test_spec_type_off_emits_no_spec_flags(): void
+    {
+        // default '' and the legacy saved value 'none' both mean off
+        foreach ([[], ['spec_type' => 'none']] as $args) {
+            $argv = $this->builder->build(new Preset(['id' => 'p1', 'model_path' => '/m.gguf', 'args' => $args]), $this->engine(), 5850)->argv;
+            $this->assertNotContains('--spec-type', $argv);
+            $this->assertNotContains('--spec-draft-n-max', $argv);
+        }
+    }
+
     public function test_metrics_always_on_and_never_doubled(): void
     {
         $plain = $this->builder->build(new Preset(['id' => 'p1', 'model_path' => '/m.gguf']), $this->engine(), 5850);

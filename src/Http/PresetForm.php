@@ -156,15 +156,20 @@ final class PresetForm
 					$control  = self::familyReasoningControl($value, $family, $help);
 					$override = 'template family: ' . $family;
 				} else {
-					$control = self::argControl($name, $value, $help);
+					$control = self::argControl($name, $value, $help, (string)($p->model_draft_path ?? ''));
 				}
 				$error = self::err($errors, 'args.' . $name);
 				if ($name === 'load_mode' && $error === '' && NgramTable::mmapOff((string)$value) && $p->args->lazy_mode !== 'off') {
 					// Not a validation error (saving is allowed), only a heads-up.
 					$error = 'This load mode does not memory-map the model, but lazy loading needs mmap: an n-gram table would be loaded fully resident. Set Lazy tensor loading to off, or the load mode to auto.';
 				}
+				$active = null;
+				if (isset(FieldHints::ACTIVE_IF[$name])) {
+					[$on_field, $prefix] = FieldHints::ACTIVE_IF[$name];
+					$active = [$on_field, $prefix, FieldHints::hasItemPrefix((string)$p->args->{$on_field}, $prefix)];
+				}
 				$out .= self::fieldRow($name, $control,
-					$value, $arg_defaults->{$name}, $help, $error, $override);
+					$value, $arg_defaults->{$name}, $help, $error, $override, $active);
 			}
 			$out .= '</details>';
 		}
@@ -188,6 +193,12 @@ final class PresetForm
 		}
 		$out['ttl_seconds'] = trim((string)($post['ttl_seconds'] ?? ''));
 		$out['args']        = $post['args'] ?? [];
+		// Checkbox groups post a list; PresetArgs stores the joined string.
+		foreach (array_keys(FieldHints::MULTI) as $field) {
+			if (is_array($out['args'][$field] ?? null)) {
+				$out['args'][$field] = FieldHints::multiJoin($field, array_map('strval', $out['args'][$field]));
+			}
+		}
 		// Only touch enabled when the form actually posted it (the hidden-
 		// first checkbox always does; an older/partial POST must not park
 		// the preset by omission).
@@ -212,6 +223,7 @@ final class PresetForm
 		array $help,
 		string $error = '',
 		string $default_override = '',
+		?array $active = null,
 	): string {
 		$entry = $help[$name] ?? null;
 		// An undocumented field must never crash the page, and must never
@@ -242,7 +254,12 @@ final class PresetForm
 			? '<div class="field-error">⚠ <strong>' . Html::e($error) . '</strong></div>'
 			: '';
 
-		return '<div class="field-row ' . $level . ($non_default ? ' non-default' : '') . '">'
+		// $active = [multi field, item prefix, currently active]: greyed out
+		// (still editable and saved) while the setting has no effect.
+		$active_attr = $active === null ? ''
+			: ' data-active-field="' . Html::e($active[0]) . '" data-active-prefix="' . Html::e($active[1]) . '"';
+		$inactive = $active !== null && !$active[2] ? ' inactive' : '';
+		return '<div class="field-row ' . $level . ($non_default ? ' non-default' : '') . $inactive . '"' . $active_attr . '>'
 			. '<label class="field-label">'
 			. '<button type="button" class="help-toggle" aria-label="Help for ' . Html::e($label) . '">ⓘ</button> '
 			. Html::e($label) . $dot
@@ -376,14 +393,67 @@ final class PresetForm
 		return $out . '</select>';
 	}
 
+	/**
+	 * Checkbox group for a comma-separated multi-choice field. The hidden
+	 * empty item keeps the field in the POST when nothing is ticked (so it
+	 * saves as '' instead of keeping the old value). A stored item that
+	 * is not in the allowed list is still shown, ticked, so the form stays
+	 * honest about what is stored; validation flags it.
+	 */
+	private static function multiControl(string $name, string $value, string $title, string $draft_path = ''): string
+	{
+		$n       = 'args[' . Html::e($name) . '][]';
+		$chosen  = FieldHints::multiItems($value);
+		$allowed = FieldHints::MULTI[$name];
+		$out     = '<span class="multi"' . $title . '><input type="hidden" name="' . $n . '" value="">';
+		$all     = array_merge($allowed, array_values(array_diff($chosen, $allowed)));
+		$groups  = FieldHints::MULTI_GROUPS[$name] ?? [];
+		$used    = [];
+		$box = function (string $opt, string $label) use ($n, $chosen, $draft_path): string {
+			$checked = in_array($opt, $chosen, true);
+			// draft-* methods need a draft model file: greyed out (disabled)
+			// without one, unless already ticked (so it can be unticked; a
+			// disabled box would silently drop out of the POST). app.js
+			// updates this live as model_draft_path changes.
+			$needs = str_starts_with($opt, FieldHints::NEEDS_DRAFT_PREFIX);
+			$off   = $needs && trim($draft_path) === '' && !$checked;
+			return '<label' . ($off ? ' class="inactive"' : '') . ' title="' . Html::e($opt) . '"><input type="checkbox" name="' . $n . '" value="' . Html::e($opt) . '"'
+				. ($checked ? ' checked' : '') . ($needs ? ' data-needs-draft' : '') . ($off ? ' disabled' : '') . '> ' . Html::e($label) . '</label>';
+		};
+		foreach ($groups as $prefix => $heading) {
+			$items = array_values(array_filter($all, static fn(string $o): bool => str_starts_with($o, $prefix)));
+			if ($items === []) {
+				continue;
+			}
+			$out .= '<span class="multi-group"><span class="multi-head">' . Html::e($heading) . '</span><span class="multi-items">';
+			foreach ($items as $opt) {
+				$out   .= $box($opt, substr($opt, strlen($prefix)));
+				$used[] = $opt;
+			}
+			$out .= '</span></span>';
+		}
+		$rest = array_values(array_diff($all, $used));
+		if ($rest !== []) {
+			$out .= '<span class="multi-group"><span class="multi-head"></span><span class="multi-items">';
+			foreach ($rest as $opt) {
+				$out .= $box($opt, $opt);
+			}
+			$out .= '</span></span>';
+		}
+		return $out . '</span>';
+	}
+
 	/** The control for one PresetArgs field (the row wrapper is fieldRow). */
-	private static function argControl(string $name, mixed $value, array $help): string
+	private static function argControl(string $name, mixed $value, array $help, string $draft_path = ''): string
 	{
 		$n    = 'args[' . Html::e($name) . ']';
 		$title = self::title($help, $name);
 
 		if (isset(FieldHints::SELECT[$name])) {
 			return '<select name="' . $n . '"' . $title . '>' . Html::options(FieldHints::SELECT[$name], (string)$value) . '</select>';
+		}
+		if (isset(FieldHints::MULTI[$name])) {
+			return self::multiControl($name, (string)$value, $title, $draft_path);
 		}
 
 		$type = (new ReflectionProperty(PresetArgs::class, $name))->getType()?->getName() ?? 'string';

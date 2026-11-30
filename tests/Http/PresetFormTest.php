@@ -66,7 +66,8 @@ class PresetFormTest extends TestCase
 		$this->assertStringContainsString('<input type="hidden" name="args[jinja]" value="0">', $html);
 		$this->assertMatchesRegularExpression('/<input type="checkbox" name="args\[jinja\]" value="1" checked[^>]*>/', $html);
 		foreach ((new PresetArgs())->getPublicNames() as $name) {
-			$this->assertStringContainsString('name="args[' . $name . ']"', $html, "missing field {$name}");
+			// multi-choice fields post a list: name="args[x][]"
+			$this->assertMatchesRegularExpression('/name="args\[' . preg_quote($name, '/') . '\](\[\])?"/', $html, "missing field {$name}");
 		}
 	}
 
@@ -175,6 +176,84 @@ class PresetFormTest extends TestCase
 		$engines->save(new Engine(['id' => 'e', 'port_range' => ['min' => 5880, 'max' => 5889]]));
 		$presets = new PresetRepository($this->dir . '/presets');
 		return [$engines, $presets];
+	}
+
+	public function testSpecTypeListValidation(): void
+	{
+		[$engines, $presets] = $this->enginesAndPresets();
+		$check = function (string $v) use ($engines, $presets): ?string {
+			$e = PresetValidator::validate(
+				new Preset(['id' => 'q', 'name' => 'N', 'engine_id' => 'e', 'args' => ['spec_type' => $v]]),
+				$engines, true, $presets);
+			return $e['args.spec_type'] ?? null;
+		};
+		foreach (['', 'draft-mtp', 'draft-mtp,ngram-mod', 'ngram-mod, draft-mtp'] as $ok) {
+			$this->assertNull($check($ok), "'{$ok}' must pass");
+		}
+		$this->assertStringContainsString('leave it empty', (string)$check('none'));
+		$this->assertStringContainsString('none', (string)$check('none,draft-mtp'));
+		$this->assertStringContainsString('twice', (string)$check('ngram-mod,ngram-mod'));
+		$this->assertStringContainsString('bogus', (string)$check('draft-mtp,bogus'));
+		$this->assertStringContainsString('Empty item', (string)$check(' , '));
+		$this->assertStringContainsString('Empty item', (string)$check('draft-mtp,,ngram-mod'));
+	}
+
+	public function testSpecTypeFromPostJoinsCheckboxesInListOrder(): void
+	{
+		// hidden '' item first, then ticked boxes in any order
+		$d = PresetForm::fromPost(['id' => 'p', 'args' => ['spec_type' => ['', 'ngram-mod', 'draft-mtp']]]);
+		$this->assertSame('draft-mtp,ngram-mod', $d['args']['spec_type']);
+		$d = PresetForm::fromPost(['id' => 'p', 'args' => ['spec_type' => ['']]]);
+		$this->assertSame('', $d['args']['spec_type']);
+		// a plain string (CLI / old clients) is left alone
+		$d = PresetForm::fromPost(['id' => 'p', 'args' => ['spec_type' => 'draft-mtp']]);
+		$this->assertSame('draft-mtp', $d['args']['spec_type']);
+	}
+
+	public function testSpeculativeRowsGreyedByMethodAndDraftBoxesByDraftFile(): void
+	{
+		$html = PresetForm::render(new Preset(['id' => 'p', 'args' => ['spec_type' => 'ngram-mod']]), $this->models(), false);
+		// ngram-mod rows active, draft row greyed
+		$this->assertMatchesRegularExpression('/<div class="field-row advanced( non-default)?" data-active-field="spec_type" data-active-prefix="ngram-mod">/', $html);
+		$this->assertMatchesRegularExpression('/<div class="field-row advanced( non-default)? inactive" data-active-field="spec_type" data-active-prefix="draft-">/', $html);
+		// no draft file: unticked draft-* boxes disabled, ngram boxes not
+		$this->assertStringContainsString('value="draft-mtp" data-needs-draft disabled>', $html);
+		$this->assertStringContainsString('value="ngram-simple">', $html);
+
+		// with a draft file, draft boxes are enabled
+		$html = PresetForm::render(new Preset(['id' => 'p', 'model_draft_path' => '/d.gguf', 'args' => ['spec_type' => '']]), $this->models(), false);
+		$this->assertStringContainsString('value="draft-mtp" data-needs-draft>', $html);
+
+		// a ticked draft box stays enabled without a draft file (so it can be unticked)
+		$html = PresetForm::render(new Preset(['id' => 'p', 'args' => ['spec_type' => 'draft-mtp']]), $this->models(), false);
+		$this->assertStringContainsString('value="draft-mtp" checked data-needs-draft>', $html);
+	}
+
+	public function testNgramModRangesValidated(): void
+	{
+		[$engines, $presets] = $this->enginesAndPresets();
+		$e = PresetValidator::validate(
+			new Preset(['id' => 'q', 'name' => 'N', 'engine_id' => 'e',
+				'args' => ['spec_ngram_mod_n_min' => 40, 'spec_ngram_mod_n_max' => 30, 'spec_ngram_mod_n_match' => 0]]),
+			$engines, true, $presets);
+		$this->assertArrayHasKey('args.spec_ngram_mod_n_max', $e);
+		$this->assertArrayHasKey('args.spec_ngram_mod_n_match', $e);
+		$this->assertArrayNotHasKey('args.spec_ngram_mod_n_min', $e);
+	}
+
+	public function testSpecTypeRendersAsCheckboxGroup(): void
+	{
+		$html = PresetForm::render(new Preset(['id' => 'p', 'args' => ['spec_type' => 'draft-mtp,ngram-mod']]), $this->models(), false);
+		$this->assertStringContainsString('<input type="hidden" name="args[spec_type][]" value="">', $html);
+		$this->assertStringContainsString('value="draft-mtp" checked data-needs-draft>', $html);
+		$this->assertStringContainsString('value="ngram-mod" checked>', $html);
+		$this->assertStringContainsString('value="ngram-cache">', $html);
+		$this->assertStringNotContainsString('<select name="args[spec_type]"', $html);
+		// grouped: headings, labels without the family prefix
+		$this->assertStringContainsString('<span class="multi-head">Draft:</span>', $html);
+		$this->assertStringContainsString('<span class="multi-head">N-gram:</span>', $html);
+		$this->assertStringContainsString('value="ngram-map-k4v"> map-k4v</label>', $html);
+		$this->assertLessThan(strpos($html, 'N-gram:'), strpos($html, 'value="draft-dspark"'));
 	}
 
 	public function testReasoningEffortRejectedForKnownFamily(): void

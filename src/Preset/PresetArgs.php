@@ -33,8 +33,11 @@ class PresetArgs extends TypedClass
 	protected float  $presence_penalty  = 0.0;
 	protected float  $frequency_penalty = 0.0;
 	protected int    $seed              = -1;
-	protected string $spec_type         = 'none';
+	protected string $spec_type         = ''; // comma-separated list; '' = off
 	protected int    $spec_draft_n_max  = 16;
+	protected int    $spec_ngram_mod_n_min   = 48; // llama.cpp defaults; sent only with ngram-mod
+	protected int    $spec_ngram_mod_n_max   = 64;
+	protected int    $spec_ngram_mod_n_match = 24;
 	protected string $alias             = '';
 	protected bool   $jinja             = true;
 	protected string $reasoning_effort  = 'default';

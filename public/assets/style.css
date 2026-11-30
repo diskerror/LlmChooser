@@ -153,6 +153,15 @@ details > .field-row:first-of-type { border-top: none; }
 .dot { font-size: .9em; }
 .control { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .control .default { color: var(--muted); font-size: .85em; }
+/* checkbox group (spec_type): one headed line per family ("Draft:",
+   "N-gram:"), up to 5 boxes each (2 rows of 5); boxes wrap when narrow */
+.control .multi { display: flex; flex-direction: column; gap: .2rem; width: 100%; max-width: calc(5 * 6.5em + 4 * .6rem + 5em); }
+.control .multi-group { display: flex; align-items: baseline; gap: .6rem; }
+.control .multi-head { flex: 0 0 4.5em; color: var(--muted); }
+.control .multi-items { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr)); gap: .2rem .6rem; }
+.control .multi label { white-space: nowrap; }
+/* setting with no effect for the current choices (still editable, still saved) */
+.field-row.inactive, .control .multi label.inactive { opacity: .45; }
 .field-error {
 	flex-basis: 100%;
 	border-left: 4px solid var(--fg);

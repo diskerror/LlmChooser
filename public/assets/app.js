@@ -291,3 +291,33 @@ document.querySelectorAll('input[data-pow2-step]').forEach(input => {
     }
   });
 });
+
+// Speculative settings: grey out a row (.inactive) while the method family
+// that reads it is not ticked (data-active-field/-prefix, see
+// FieldHints::ACTIVE_IF), and disable unticked draft-* methods while no
+// draft model file is set. Greyed rows stay editable and are still saved.
+(() => {
+  const form = document.querySelector('form');
+  if (!form) return;
+  const rows = form.querySelectorAll('.field-row[data-active-field]');
+  const draftBoxes = form.querySelectorAll('input[data-needs-draft]');
+  if (!rows.length && !draftBoxes.length) return;
+  const draftPath = form.querySelector('[name="model_draft_path"]');
+  const update = () => {
+    rows.forEach(row => {
+      const name = 'args[' + row.dataset.activeField + '][]';
+      const on = [...form.querySelectorAll('input[type=checkbox]')]
+        .some(b => b.name === name && b.checked && b.value.startsWith(row.dataset.activePrefix));
+      row.classList.toggle('inactive', !on);
+    });
+    const hasDraft = !!(draftPath && draftPath.value.trim() !== '');
+    draftBoxes.forEach(b => {
+      const off = !hasDraft && !b.checked;
+      b.disabled = off;
+      b.closest('label')?.classList.toggle('inactive', off);
+    });
+  };
+  form.addEventListener('change', update);
+  form.addEventListener('input', update);
+  update();
+})();

@@ -108,11 +108,27 @@ final class CommandBuilder
 		$argv[] = '--seed';
 		$argv[] = (string)$a->seed;
 
-		if ($a->spec_type !== 'none') {
+		// '' = off. 'none' is the value presets saved before spec_type became
+		// a list; it is rejected on save but still means off when loaded.
+		$spec = trim($a->spec_type) === 'none' ? '' : (string)preg_replace('/\s+/', '', $a->spec_type);
+		if ($spec !== '') {
+			// may be a comma-separated list (validated in PresetValidator)
 			$argv[] = '--spec-type';
-			$argv[] = $a->spec_type;
-			$argv[] = '--spec-draft-n-max';
-			$argv[] = (string)$a->spec_draft_n_max;
+			$argv[] = $spec;
+			$items  = explode(',', $spec);
+			// each size setting only for the method family that reads it
+			if (array_filter($items, static fn(string $i): bool => str_starts_with($i, 'draft-')) !== []) {
+				$argv[] = '--spec-draft-n-max';
+				$argv[] = (string)$a->spec_draft_n_max;
+			}
+			if (in_array('ngram-mod', $items, true)) {
+				$argv[] = '--spec-ngram-mod-n-min';
+				$argv[] = (string)$a->spec_ngram_mod_n_min;
+				$argv[] = '--spec-ngram-mod-n-max';
+				$argv[] = (string)$a->spec_ngram_mod_n_max;
+				$argv[] = '--spec-ngram-mod-n-match';
+				$argv[] = (string)$a->spec_ngram_mod_n_match;
+			}
 		}
 
 		$argv[] = '--alias';

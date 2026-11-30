@@ -329,9 +329,9 @@
         "label": "Speculative method",
         "flag": "--spec-type",
         "level": "advanced",
-        "upstream_default": "none",
+        "upstream_default": "none (nothing ticked)",
         "short": "How draft tokens are produced for speculative decoding.",
-        "notes": "All methods keep the output identical to normal decoding. They only change\nspeed, which depends on how often the drafts are accepted (shown in the\nserver log). Families:\n\n- `draft-simple`: a separate small model from the same family (`model_draft_path`). Classic speculative decoding.\n- `draft-mtp`: the model's own multi-token-prediction head. Models like Qwen3-Next / DeepSeek ship one; it is very accurate and cheap. The ngram engine's preset uses this with `spec_draft_n_max 2`.\n- `draft-eagle3`: an EAGLE-3 draft head trained for the specific model.\n- `ngram-*`: no draft model at all. Guesses come from repeating sequences already in the context. They are excellent for code editing, rewriting, and quoting (the output copies the input), and do nothing for fresh prose. They cost almost no memory.\n- `draft-dflash`: a small block-diffusion draft model trained for one specific target (e.g. `Qwen3-4B-DFlash` for Qwen3-4B), given as `model_draft_path`. It reads the target's hidden states and emits a whole block of draft tokens in one pass, rather than one at a time. Upstream example: `spec_draft_n_max 15`, `flash_attn on`.\n- `draft-dspark`: DFlash plus a small \"Markov head\" that conditions each position on the previous token, which recovers some left-to-right accuracy. The draft is a DeepSpec checkpoint for one target. Upstream example: `spec_draft_n_max 7`. Only Qwen3-backbone drafts are supported so far.\n- For both, `spec_draft_n_max` is clamped to the draft's trained block size, so setting it higher does nothing.\n\nThe field accepts a comma-separated list to combine methods. Expect\nroughly 1.3–2.5× faster generation when acceptance is high, and possibly a\nsmall slowdown when it is low.",
+        "notes": "All methods keep the output identical to normal decoding. They only change\nspeed, which depends on how often the drafts are accepted (shown in the\nserver log). Families:\n\n- `draft-simple`: a separate small model from the same family (`model_draft_path`). Classic speculative decoding.\n- `draft-mtp`: the model's own multi-token-prediction head. Models like Qwen3-Next / DeepSeek ship one; it is very accurate and cheap. The ngram engine's preset uses this with `spec_draft_n_max 2`.\n- `draft-eagle3`: an EAGLE-3 draft head trained for the specific model.\n- `ngram-*`: no draft model at all. Guesses come from repeating sequences already in the context. They are excellent for code editing, rewriting, and quoting (the output copies the input), and do nothing for fresh prose. They cost almost no memory.\n- `draft-dflash`: a small block-diffusion draft model trained for one specific target (e.g. `Qwen3-4B-DFlash` for Qwen3-4B), given as `model_draft_path`. It reads the target's hidden states and emits a whole block of draft tokens in one pass, rather than one at a time. Upstream example: `spec_draft_n_max 15`, `flash_attn on`.\n- `draft-dspark`: DFlash plus a small \"Markov head\" that conditions each position on the previous token, which recovers some left-to-right accuracy. The draft is a DeepSpec checkpoint for one target. Upstream example: `spec_draft_n_max 7`. Only Qwen3-backbone drafts are supported so far.\n- For both, `spec_draft_n_max` is clamped to the draft's trained block size, so setting it higher does nothing.\n\nTick several to combine methods; they are passed as a comma-separated\nlist in the order shown. Expect\nroughly 1.3–2.5× faster generation when acceptance is high, and possibly a\nsmall slowdown when it is low.",
         "reviewed": "023c92bd5ef1"
     },
     "spec_draft_n_max": {
@@ -340,8 +340,35 @@
         "level": "advanced",
         "upstream_default": "3",
         "short": "How many tokens to guess ahead per step.",
-        "notes": "More guesses mean bigger wins when they're right and more wasted work when\nthey're wrong. MTP heads are accurate for only 1–3 tokens (use 2). Small\ndraft models are good for 4–8. Ngram methods on repetitive text can use\n16+. Note the preset default is 16 versus llama.cpp's 3, which suits\nngram/draft models; **lower it for MTP**.",
+        "notes": "Used only by the `draft-*` methods (greyed out otherwise; `ngram-mod` has\nits own settings below). More guesses mean bigger wins when they're right\nand more wasted work when they're wrong. MTP heads are accurate for only\n1–3 tokens (use 2). Small draft models are good for 4–8. Note the preset\ndefault is 16 versus llama.cpp's 3; **lower it for MTP**.",
         "reviewed": "74ee6306dab0"
+    },
+    "spec_ngram_mod_n_min": {
+        "label": "ngram-mod min draft",
+        "flag": "--spec-ngram-mod-n-min",
+        "level": "advanced",
+        "upstream_default": "48",
+        "short": "Fewest tokens an ngram-mod draft may propose.",
+        "notes": "Used only when `ngram-mod` is ticked (greyed out otherwise). ngram-mod\nfinds the recent text earlier in the context and proposes what followed\nit there. A draft shorter than this is not tried, so a high minimum keeps\nit to long verbatim copies (code being re-emitted with a small edit) and\navoids wasted checks on short, chancy matches.",
+        "reviewed": "63bc375f6036"
+    },
+    "spec_ngram_mod_n_max": {
+        "label": "ngram-mod max draft",
+        "flag": "--spec-ngram-mod-n-max",
+        "level": "advanced",
+        "upstream_default": "64",
+        "short": "Most tokens an ngram-mod draft may propose.",
+        "notes": "Used only when `ngram-mod` is ticked (greyed out otherwise). Longer\ndrafts win more when a long copy is accepted and waste more of the check\nwhen it breaks off early. Must not be below the minimum.",
+        "reviewed": "37dfb7bf61e0"
+    },
+    "spec_ngram_mod_n_match": {
+        "label": "ngram-mod match length",
+        "flag": "--spec-ngram-mod-n-match",
+        "level": "advanced",
+        "upstream_default": "24",
+        "short": "How many recent tokens must match before drafting.",
+        "notes": "Used only when `ngram-mod` is ticked (greyed out otherwise). The last\nthis-many tokens must match an earlier passage exactly before its\ncontinuation is proposed. Longer = fewer but surer drafts; shorter =\nmore drafts, more of them rejected.",
+        "reviewed": "a6cc314d885d"
     },
     "alias": {
         "label": "API model name",
