@@ -8,6 +8,9 @@ Branches: features land on `dev`; bug fixes go to `master` and are merged into `
   when the host was too short of memory to fork `kill`/`ps`. Liveness checks now
   use `posix_kill()` and `/proc` on Linux; `start()` takes back an instance whose
   saved PID is still ours.
+- Speculative methods (`--spec-type`) are a multiple-choice field: checkboxes
+  grouped by family (Draft, N-gram), ngram-mod size settings greyed while their
+  family is unticked.
 
 ## 0.9.0 — 2026-11-26
 
