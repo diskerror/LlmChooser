@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace LlmChooser\Process;
 
-/** Thin wrapper around `kill` and `ps` so it works without the posix extension. */
+/**
+ * Thin wrapper around process checks. The liveness checks (isAlive,
+ * commandLine) avoid forking where the platform allows: posix_kill() and
+ * /proc on Linux. Forking `kill`/`ps` fails when the host is out of memory,
+ * which is exactly when a big model is loaded, and a failed fork read as
+ * "process gone" once made the manager drop a running server from state
+ * (orphaning it). `kill`/`ps` remain the fallback (macOS, no posix ext).
+ */
 class ProcessControl
 {
 	public function isAlive(int $pid): bool
@@ -12,13 +19,28 @@ class ProcessControl
 		if ($pid <= 0) {
 			return false;
 		}
-		exec('kill -0 ' . $pid . ' 2>/dev/null', $out, $rc);
-		if ($rc !== 0) {
-			return false;
+		if (function_exists('posix_kill')) {
+			// EPERM (1) = exists but owned by someone else: alive.
+			if (!posix_kill($pid, 0) && posix_get_last_error() !== 1) {
+				return false;
+			}
+		} else {
+			exec('kill -0 ' . $pid . ' 2>/dev/null', $out, $rc);
+			if ($rc !== 0) {
+				return false;
+			}
 		}
 		// A zombie (exited, not yet reaped) counts as dead.
-		$stat = trim((string)shell_exec('ps -o stat= -p ' . $pid . ' 2>/dev/null'));
-		return $stat !== '' && !str_starts_with($stat, 'Z');
+		$stat = @file_get_contents('/proc/' . $pid . '/stat');
+		if (is_string($stat) && preg_match('/\)\s+(\S)/', $stat, $m)) {
+			return $m[1] !== 'Z';
+		}
+		$ps = shell_exec('ps -o stat= -p ' . $pid . ' 2>/dev/null');
+		if (!is_string($ps)) {
+			return true; // ps could not run; kill -0 already said it exists
+		}
+		$ps = trim($ps);
+		return $ps !== '' && !str_starts_with($ps, 'Z');
 	}
 
 	/** Full command line of $pid, or null if it does not exist. */
@@ -26,6 +48,11 @@ class ProcessControl
 	{
 		if ($pid <= 0) {
 			return null;
+		}
+		$raw = @file_get_contents('/proc/' . $pid . '/cmdline');
+		if (is_string($raw)) {
+			$out = trim(str_replace("\0", ' ', $raw));
+			return $out === '' ? null : $out;
 		}
 		$out = trim((string)shell_exec('ps -o args= -p ' . $pid . ' 2>/dev/null'));
 		return $out === '' ? null : $out;
