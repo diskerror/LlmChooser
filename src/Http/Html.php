@@ -24,7 +24,7 @@ final class Html
 	 */
 	public static function page(string $title, string $body, string $msg = '', string $head = '', string $path = '', string $summary = ''): string
 	{
-		$flash = $msg !== '' ? '<p class="flash">' . self::e($msg) . '</p>' : '';
+		$flash = $msg !== '' ? '<p class="flash flash-top">' . self::e($msg) . '</p>' : '';
 		$sum   = $summary !== '' ? '<span class="summary">' . self::e($summary) . '</span>' : '';
 		return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -105,6 +105,11 @@ final class Html
 			. '<input type="checkbox" name="' . self::e($name) . '" value="1"' . ($checked ? ' checked' : '') . $extra . '>';
 	}
 
+	/** Hover popup on "113.8 + 51.1": what the two numbers are. */
+	public const MAPPED_TIP = 'First number: memory the model holds resident; it counts against free memory. '
+		. 'Second number (+): memory-mapped weights, read from disk on demand and kept in page cache. '
+		. 'They do not have to fit, but if larger than free RAM the model streams from disk and runs slower.';
+
 	public const MAPPED_TITLE = 'Memory-mapped: read from disk on demand and kept in page cache. '
 		. 'It does not have to fit (start is not refused); if it is larger than free RAM, the model streams from disk and runs slower.';
 
@@ -129,9 +134,9 @@ final class Html
 		if ($a === null || $a->mappedBytes() === 0) {
 			return '';
 		}
-		$title = self::MAPPED_TITLE . ($a->read_per_token > 0 ? ' ' . self::readPerToken($a) : '');
-		return ' <span class="mapped" title="' . self::e($title) . '">+ '
-			. self::e($format($a->mappedBytes()) . $unit) . ' mapped</span>'
+		$tip = self::MAPPED_TIP . ($a->read_per_token > 0 ? ' ' . self::readPerToken($a) : '');
+		return ' <span class="mapped" data-tip="' . self::e($tip) . '">+ '
+			. self::e($format($a->mappedBytes()) . $unit) . '</span>'
 			. ($streams ? ' <span class="streams" title="' . self::e(self::STREAMS_TITLE) . '">⚠</span>' : '');
 	}
 }

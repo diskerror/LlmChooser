@@ -128,8 +128,8 @@ final class WebApp
 	/** @param iterable<string,Instance> $instances @param iterable<string,Preset> $presets */
 	private function loadedTable(string $rows): string
 	{
-		return '<table><tr><th>Preset</th><th>Model</th><th>Status</th><th class="num">Port</th><th class="num">Ctx</th>'
-			. '<th class="num">Est. Memory (GB)</th><th>Uptime</th><th>Last used</th><th>Actions</th></tr>'
+		return '<table><tr><th>Preset</th><th>Model</th><th>Status</th><th class="num">PID</th><th class="num">Port</th><th class="num">Ctx</th>'
+			. '<th class="num">Est. Memory (GB)</th><th class="clock">Uptime<br>Last used</th><th>Actions</th></tr>'
 			. '<tbody id="loaded-tbody">'
 			. ($rows !== '' ? $rows : '<tr><td colspan="9">Nothing loaded.</td></tr>')
 			. '</tbody></table>';
@@ -1133,11 +1133,12 @@ final class WebApp
 			$rows .= '<tr><td><a href="/presets/' . Html::e($pid) . '/edit">' . Html::e($pid) . '</a></td>'
 				. '<td>' . Html::e($model) . '</td>'
 				. '<td>' . $this->statusCell($i) . '</td>'
+				. '<td class="num">' . ($i->status !== Instance::ERROR && $i->pid > 0 ? (string)$i->pid : '-') . '</td>'
 				. '<td class="num">' . Html::e((string)($i->port ?: '-')) . '</td>'
 				. '<td class="num">' . $this->ctxCell($p) . '</td>'
 				. '<td class="num">' . ($alloc !== null ? Html::e(Format::gb($alloc->totalBytes())) . Html::mapped($alloc, Format::gb(...)) : '-') . '</td>'
-				. '<td>' . ($i->started_at > 0 ? Html::e(Format::duration(time() - $i->started_at)) : '-') . '</td>'
-				. '<td>' . ($i->last_used > 0 ? Html::e(Format::duration(time() - $i->last_used)) . ' ago' : '-') . '</td>'
+				. '<td class="clock">' . Format::clock($i->started_at > 0 ? time() - $i->started_at : -1)
+				. '<br>' . Format::clock($i->last_used > 0 ? time() - $i->last_used : -1) . '</td>'
 				. '<td class="actions">' . $acts . '</td></tr>';
 			if ($i->message !== '') {
 				$rows .= '<tr class="messagerow"><td colspan="9">' . Html::e($i->message) . '</td></tr>';

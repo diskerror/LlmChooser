@@ -141,7 +141,7 @@ final class PresetForm
 				// KV + overhead; plus the memory-mapped part); app.js refreshes it
 				// as the form changes.
 				$suffix = ' — <span id="mem-estimate" data-url="/api/preset-estimate"'
-					. ' data-mapped-title="' . Html::e(Html::MAPPED_TITLE) . '" data-streams-title="' . Html::e(Html::STREAMS_TITLE) . '">'
+					. ' data-mapped-title="' . Html::e(Html::MAPPED_TIP) . '" data-streams-title="' . Html::e(Html::STREAMS_TITLE) . '">'
 					. ($estimate !== null ? Html::e(Format::gb($estimate->totalBytes())) . ' GB' . Html::mapped($estimate, Format::gb(...), ' GB', $streams) : '?')
 					. '</span> estimated';
 			}

@@ -40,8 +40,9 @@ class HtmlTest extends TestCase
 
 		$a    = new Allocation(['cpu' => 5], ['weights' => 5], ['weights' => 3, 'ngrams' => 4]);
 		$html = Html::mapped($a, $fmt, ' GB');
-		$this->assertStringContainsString('>+ 7 GB mapped</span>', $html);
-		$this->assertStringContainsString('class="mapped"', $html);
+		$this->assertStringContainsString('>+ 7 GB</span>', $html);
+		$this->assertStringContainsString('class="mapped" data-tip="First number:', $html);
+		$this->assertStringNotContainsString('title="', $html);
 		$this->assertStringNotContainsString('⚠', $html);
 		$this->assertStringContainsString('⚠', Html::mapped($a, $fmt, '', true));
 		$this->assertStringNotContainsString('per token', $html);

@@ -28,9 +28,16 @@ if (fullHelp) {
 const advMode = document.getElementById('advanced-toggle');
 if (advMode) {
   const KEY = 'llmch...de';
-  const apply = (on) => document.querySelectorAll('.field-row.advanced').forEach(row => {
-    row.hidden = !on && !row.classList.contains('non-default');
-  });
+  const apply = (on) => {
+    document.querySelectorAll('.field-row.advanced').forEach(row => {
+      row.hidden = !on && !row.classList.contains('non-default');
+    });
+    // a group whose rows are all hidden loses its heading too
+    document.querySelectorAll('details').forEach(d => {
+      const rows = d.querySelectorAll(':scope > .field-row');
+      if (rows.length) d.hidden = [...rows].every(r => r.hidden);
+    });
+  };
   advMode.checked = localStorage.getItem(KEY) === '1';
   apply(advMode.checked);
   advMode.addEventListener('change', () => {
@@ -188,8 +195,8 @@ if (modelsTable) {
           if (data.gb !== null && data.mapped !== null) {
             const mapped = document.createElement('span');
             mapped.className = 'mapped';
-            mapped.title = span.dataset.mappedTitle + (data.read ? ' ' + data.read : '');
-            mapped.textContent = '+ ' + data.mapped + ' GB mapped';
+            mapped.dataset.tip = span.dataset.mappedTitle + (data.read ? ' ' + data.read : '');
+            mapped.textContent = '+ ' + data.mapped + ' GB';
             span.append(' ', mapped);
             if (data.streams) {
               const warn = document.createElement('span');
@@ -321,3 +328,21 @@ document.querySelectorAll('input[data-pow2-step]').forEach(input => {
   form.addEventListener('input', update);
   update();
 })();
+
+// Top-of-page status message (?msg=): CSS blinks it once (250 ms on, 250 ms
+// off, then steady); after 10 s it fades out and collapses so the content
+// below moves up. The ?msg= is dropped from the address so a reload does
+// not replay it. In-body .flash errors are not touched.
+document.querySelectorAll('.flash-top').forEach(box => {
+  const url = new URL(location.href);
+  if (url.searchParams.has('msg')) {
+    url.searchParams.delete('msg');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+  setTimeout(() => {
+    box.style.height = box.offsetHeight + 'px';
+    void box.offsetHeight; // commit the explicit height before collapsing
+    box.classList.add('flash-out');
+    setTimeout(() => box.remove(), 1000);
+  }, 10000);
+});

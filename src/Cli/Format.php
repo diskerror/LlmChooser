@@ -63,6 +63,15 @@ final class Format
 		return $d > 0 ? sprintf('%dd %02dh', $d, $h) : ($h > 0 ? sprintf('%dh %02dm', $h, $m) : sprintf('%dm %02ds', $m, $s));
 	}
 
+	/** Elapsed seconds as HH:MM:SS (hours not capped at 24); '--:--:--' when unknown (< 0). */
+	public static function clock(int $seconds): string
+	{
+		if ($seconds < 0) {
+			return '--:--:--';
+		}
+		return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+	}
+
 	/** Last $n lines of a file ('' if missing). Reads at most the last 64 KB. */
 	public static function tail(string $file, int $n): string
 	{

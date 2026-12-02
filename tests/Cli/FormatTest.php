@@ -35,6 +35,16 @@ class FormatTest extends TestCase
         $this->assertSame('-', Format::humanBytes(null));
     }
 
+    public function test_clock(): void
+    {
+        $this->assertSame('00:00:00', Format::clock(0));
+        $this->assertSame('00:01:05', Format::clock(65));
+        $this->assertSame('01:01:40', Format::clock(3700));
+        $this->assertSame('72:04:11', Format::clock(72 * 3600 + 4 * 60 + 11));
+        $this->assertSame('100:00:00', Format::clock(360000));
+        $this->assertSame('--:--:--', Format::clock(-1));
+    }
+
     public function test_duration(): void
     {
         $this->assertSame('1m 05s', Format::duration(65));

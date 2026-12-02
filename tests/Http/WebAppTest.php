@@ -483,7 +483,7 @@ class WebAppTest extends TestCase
 		], 1, 0, 3, [['blk.0.attn_q.weight', [8, 8], 1, 4096]]);
 		(new PresetRepository($this->dir . '/storage/presets'))->save(new Preset(['id' => 'p3', 'name' => 'P3', 'engine_id' => 'e', 'model_path' => $model]));
 
-		$this->assertMatchesRegularExpression('#<span id="mem-estimate"[^>]*>[\d.]+ GB <span class="mapped"[^>]*>\+ 0\.0 GB mapped</span>#u', $this->get('/presets/p3/edit')->body);
+		$this->assertMatchesRegularExpression('#<span id="mem-estimate"[^>]*>[\d.]+ GB <span class="mapped"[^>]*>\+ 0\.0 GB</span>#u', $this->get('/presets/p3/edit')->body);
 		$this->assertStringContainsString('<span class="mapped"', $this->get('/')->body);
 		$page = $this->post('/presets/p3/estimate')->body;
 		$this->assertStringContainsString('<h2>Memory-mapped</h2>', $page);
@@ -535,6 +535,26 @@ class WebAppTest extends TestCase
 		$this->assertArrayHasKey('available_html', $data);
 		$this->assertStringContainsString('/presets/p1/edit', $data['loaded_html']);
 		$this->assertStringContainsString('/presets/p2/edit', $data['available_html']);
+	}
+
+	public function testLoadedPanelShowsPidAndStackedClocks(): void
+	{
+		$this->post('/presets/p1/start');
+		$this->app->processes->waitUntilReady('p1', 30);
+		$pid  = $this->app->state->get('p1')->pid;
+		$html = json_decode($this->get('/api/dashboard-panels')->body, true)['loaded_html'];
+
+		$page = $this->get('/')->body;
+		$this->assertStringContainsString('<th class="num">PID</th>', $page);
+		$this->assertStringContainsString('<th class="clock">Uptime<br>Last used</th>', $page);
+		$this->assertStringContainsString('<td class="num">' . $pid . '</td>', $html);
+		$this->assertMatchesRegularExpression('#<td class="clock">\\d{2,}:\\d{2}:\\d{2}<br>(\\d{2,}:\\d{2}:\\d{2}|--:--:--)</td>#', $html);
+	}
+
+	public function testTopMessageGetsFlashTopButBodyErrorsDoNot(): void
+	{
+		$this->assertStringContainsString('<p class="flash flash-top">Hello</p>', $this->get('/', ['msg' => 'Hello'])->body);
+		$this->assertStringNotContainsString('flash-top', $this->get('/')->body);
 	}
 
 	public function testTestEndpointRunningPresetReturnsTiming(): void
