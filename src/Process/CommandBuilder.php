@@ -72,7 +72,7 @@ final class CommandBuilder
 		$argv[] = '--parallel';
 		$argv[] = (string)$a->parallel;
 
-		$argv[] = $a->no_context_shift ? '--no-context-shift' : '--context-shift';
+		$argv[] = $a->context_shift ? '--context-shift' : '--no-context-shift';
 		$argv[] = '--fit';
 		$argv[] = $a->fit;
 

@@ -20,7 +20,7 @@ class PresetArgs extends TypedClass
 	protected string $tensor_split      = '';
 	protected int    $main_gpu          = 0;
 	protected int    $parallel          = -1;
-	protected bool   $no_context_shift  = true;
+	protected bool   $context_shift     = false;
 	protected string $fit               = 'on';
 	protected string $lazy_mode         = 'auto';
 	protected string $load_mode         = 'auto';
@@ -34,7 +34,7 @@ class PresetArgs extends TypedClass
 	protected float  $frequency_penalty = 0.0;
 	protected int    $seed              = -1;
 	protected string $spec_type         = ''; // comma-separated list; '' = off
-	protected int    $spec_draft_n_max  = 16;
+	protected int    $spec_draft_n_max  = 3;
 	protected int    $spec_ngram_mod_n_min   = 48; // llama.cpp defaults; sent only with ngram-mod
 	protected int    $spec_ngram_mod_n_max   = 64;
 	protected int    $spec_ngram_mod_n_match = 24;

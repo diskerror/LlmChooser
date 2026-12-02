@@ -49,6 +49,7 @@ class CommandBuilderTest extends TestCase
         $this->assertPair($argv, '--temp', '0.8');
         $this->assertPair($argv, '--alias', 'p1');
         $this->assertContains('--no-context-shift', $argv);
+        $this->assertNotContains('--context-shift', $argv);
         $this->assertContains('--jinja', $argv);
 
         $this->assertNotContains('--tensor-split', $argv);

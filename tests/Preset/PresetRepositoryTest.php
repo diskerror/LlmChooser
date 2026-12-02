@@ -123,4 +123,18 @@ class PresetRepositoryTest extends TestCase
         ]));
         $this->assertTrue($repo->load('legacy')->enabled);
     }
+
+    public function test_migrate_inverts_legacy_no_context_shift(): void
+    {
+        $off = PresetRepository::migrate(['args' => ['no_context_shift' => true, 'temp' => 0.5]]);
+        $this->assertEquals(['context_shift' => false, 'temp' => 0.5], $off['args']);
+
+        $on = PresetRepository::migrate(['args' => ['no_context_shift' => false]]);
+        $this->assertSame(['context_shift' => true], $on['args']);
+
+        $both = PresetRepository::migrate(['args' => ['no_context_shift' => true, 'context_shift' => true]]);
+        $this->assertSame(['context_shift' => true], $both['args']);
+
+        $this->assertSame(['id' => 'x'], PresetRepository::migrate(['id' => 'x']));
+    }
 }

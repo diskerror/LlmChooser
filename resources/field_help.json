@@ -163,13 +163,13 @@
         "notes": "Each slot is an independent conversation, and the context is divided among\nthe slots: with a 262144 context and 4 slots each conversation gets only\n65536 tokens, and it stops when its own slot is full even if the total is\nnot. Several clients, or an agent plus\na subagent, can generate at once, and continuous batching interleaves\nthem. Total throughput rises, but each stream slows down.\n\nHow context is shared (from this build's source):\n\n- `ctx_size` is the **total** KV cache for all slots together. Memory\n  does not grow with `parallel`.\n- With an explicit `parallel` N, each slot gets ctx_size ÷ N (rounded to a\n  multiple of 256). So 4 slots on 128K give 32K per conversation.\n- With `parallel = -1` (auto), the server uses **4 slots and one unified KV\n  pool**. Every slot can use up to the whole context, but they share it,\n  so a long conversation in one slot leaves less for the others.\n- No slot ever exceeds the model's trained context.\n\n1 suits a single user and MTP/speculative drafting (the ngrams preset\nuses 1). Use 2–4 when several agents hit the same model.",
         "reviewed": "2f299aa5496f"
     },
-    "no_context_shift": {
-        "label": "Disable context shift",
-        "flag": "--no-context-shift",
+    "context_shift": {
+        "label": "Context shift",
+        "flag": "--context-shift / --no-context-shift",
         "level": "advanced",
-        "upstream_default": "disabled (context shift is off)",
-        "short": "Stop with an error when the context fills, instead of dropping old tokens.",
-        "notes": "With context shift on, a full context discards the oldest tokens (after the\nsystem prompt) and keeps generating. The conversation continues, but the\nmodel silently forgets its beginning, which is a frequent source of\nconfusing behaviour in agents. With it off (our default and llama.cpp's),\nthe request ends with a clear \"context full\" error, and the client can\nsummarise or truncate on purpose. Keep it disabled.",
+        "upstream_default": "off",
+        "short": "When the context fills, drop the oldest tokens and keep going (on), or stop with an error (off).",
+        "notes": "On: a full context discards the oldest tokens (after the system prompt) and keeps\ngenerating. The conversation continues, but the model silently forgets its beginning,\nwhich is a frequent source of confusing behaviour in agents. Off (our default and\nllama.cpp's): the request ends with a clear \"context full\" error, and the client can\nsummarise or truncate on purpose. Keep it off.",
         "reviewed": "c8295629af3c"
     },
     "fit": {
@@ -340,7 +340,7 @@
         "level": "advanced",
         "upstream_default": "3",
         "short": "How many tokens to guess ahead per step.",
-        "notes": "Used only by the `draft-*` methods (greyed out otherwise; `ngram-mod` has\nits own settings below). More guesses mean bigger wins when they're right\nand more wasted work when they're wrong. MTP heads are accurate for only\n1–3 tokens (use 2). Small draft models are good for 4–8. Note the preset\ndefault is 16 versus llama.cpp's 3; **lower it for MTP**.",
+        "notes": "Used only by the `draft-*` methods (greyed out otherwise; `ngram-mod` has\nits own settings below). More guesses mean bigger wins when they're right\nand more wasted work when they're wrong. MTP heads are accurate for only\n1–3 tokens (use 2). Small draft models are good for 4–8. The default is 3, the same as llama.cpp; **lower it for MTP**.",
         "reviewed": "74ee6306dab0"
     },
     "spec_ngram_mod_n_min": {
@@ -400,7 +400,7 @@
     "extra_flags": {
         "label": "Extra flags",
         "flag": "(appended verbatim)",
-        "level": "advanced",
+        "level": "basic",
         "upstream_default": "none",
         "short": "Any other llama-server options, appended to the command line.",
         "notes": "This is the escape hatch for everything without its own field, e.g.\n`--fit off --lazy-mode on`, `--rope-scaling yarn`, `--threads-batch 16`.\nNot allowed: `--host`, `--port`, `--metrics` (LlmChooser owns\nthem). If you find yourself using a flag in many presets, ask for it to\nbecome a real field."

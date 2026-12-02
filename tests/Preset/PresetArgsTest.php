@@ -18,10 +18,10 @@ class PresetArgsTest extends TestCase
         $this->assertSame('auto', $args->n_gpu_layers);
         $this->assertSame(2048, $args->batch_size);
         $this->assertSame(-1, $args->seed);
-        $this->assertTrue($args->no_context_shift);
+        $this->assertFalse($args->context_shift);
         $this->assertTrue($args->jinja);
         $this->assertSame('', $args->spec_type);
-        $this->assertSame(16, $args->spec_draft_n_max);
+        $this->assertSame(3, $args->spec_draft_n_max);
         $this->assertSame(64, $args->repeat_last_n);
         $this->assertSame('on', $args->fit);
         $this->assertSame('auto', $args->lazy_mode);
