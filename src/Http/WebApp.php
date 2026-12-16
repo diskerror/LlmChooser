@@ -77,6 +77,7 @@ final class WebApp
 		$rt->add('POST', '/engines/{id}/delete', fn(Request $r, array $p): Response => $this->engineDelete($p['id']));
 		$rt->add('GET', '/health', fn(Request $r): Response => Response::json(['status' => 'ok']));
 		$rt->add('GET', '/api/status', fn(Request $r): Response => $this->apiStatus());
+		$rt->add('GET', '/slots', fn(Request $r): Response => $this->apiSlots());
 		$rt->add('POST', '/api/binary-check', fn(Request $r): Response => Response::json(['problem' => BinaryCheck::problem((string)($r->post['path'] ?? ''))]));
 		$rt->add('POST', '/api/preset-estimate', fn(Request $r): Response => $this->apiPresetEstimate($r));
 		$rt->add('GET', '/api/dashboard-panels', fn(Request $r): Response => $this->apiDashboardPanels());
@@ -916,6 +917,29 @@ final class WebApp
 		}
 		$s = (string)$v;
 		return strlen($s) > 160 ? substr($s, 0, 160) . '…' : $s;
+	}
+
+	/**
+	 * llama-server's /slots, answered for every READY instance at once: the
+	 * slot lists are concatenated, each slot tagged with its `preset_id`. With
+	 * one model loaded this is what that server returns, so a client written
+	 * for llama-server (e.g. "is any slot processing?") works through here
+	 * unchanged. Instances whose /slots cannot be read are left out.
+	 */
+	private function apiSlots(): Response
+	{
+		$all = [];
+		foreach ($this->app->processes->refresh() as $i) {
+			if ($i->status !== Instance::READY) {
+				continue;
+			}
+			foreach ($this->activity->slots($i->host, $i->port) ?? [] as $slot) {
+				if (is_array($slot)) {
+					$all[] = ['preset_id' => $i->preset_id] + $slot;
+				}
+			}
+		}
+		return Response::json($all);
 	}
 
 	private function apiStatus(): Response

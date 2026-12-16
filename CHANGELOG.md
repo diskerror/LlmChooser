@@ -2,6 +2,15 @@
 
 Branches: features land on `dev`; bug fixes go to `master` and are merged into `dev`.
 
+## Unreleased
+
+- New `GET /slots` on the web port: llama-server's own `/slots` for every
+  ready model, joined into one list, each slot tagged with `preset_id`. With
+  one model loaded it matches that server's reply, so tools that ask
+  llama-server "is any slot processing?" (for example a script that pauses
+  Folding@home while you generate) can point at LlmChooser instead. Models
+  whose `/slots` cannot be read (e.g. `--no-slots`) are left out.
+
 ## 0.10.0 — 2026-12-02
 
 - Preset field `no_context_shift` is now `context_shift` (on/off, default off;

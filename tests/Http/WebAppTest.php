@@ -237,6 +237,48 @@ class WebAppTest extends TestCase
 		$this->assertIsArray(json_decode($res->body, true));
 	}
 
+	public function testSlotsIsEmptyListWhenNothingLoaded(): void
+	{
+		$res = $this->get('/slots');
+		$this->assertSame(200, $res->status);
+		$this->assertStringContainsString('application/json', $res->headers['Content-Type']);
+		$this->assertSame([], json_decode($res->body, true));
+	}
+
+	public function testSlotsForwardsReadyInstancesWithPresetId(): void
+	{
+		$this->post('/presets/p1/start');
+		$this->app->processes->waitUntilReady('p1', 30);
+		$probe = new class extends \LlmChooser\Process\ActivityProbe {
+			public function slots(string $host, int $port): ?array
+			{
+				return [['id' => 0, 'n_ctx' => 4096, 'is_processing' => true]];
+			}
+		};
+		$res  = (new WebApp($this->app, $probe))->handle(new Request('GET', '/slots', [], [], []));
+		$data = json_decode($res->body, true);
+		$this->assertSame(200, $res->status);
+		$this->assertCount(1, $data);
+		$this->assertSame('p1', $data[0]['preset_id']);
+		$this->assertTrue($data[0]['is_processing']);
+		// The yield script matches on this text, spaces after the colon optional.
+		$this->assertMatchesRegularExpression('/"is_processing": *true/', $res->body);
+	}
+
+	public function testSlotsSkipsInstanceWhoseSlotsCannotBeRead(): void
+	{
+		$this->post('/presets/p1/start');
+		$this->app->processes->waitUntilReady('p1', 30);
+		$probe = new class extends \LlmChooser\Process\ActivityProbe {
+			public function slots(string $host, int $port): ?array
+			{
+				return null;
+			}
+		};
+		$res = (new WebApp($this->app, $probe))->handle(new Request('GET', '/slots', [], [], []));
+		$this->assertSame([], json_decode($res->body, true));
+	}
+
 	public function testModelsPage(): void
 	{
 		$res = $this->get('/models');

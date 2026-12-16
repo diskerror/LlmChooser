@@ -36,12 +36,8 @@ class ActivityProbe
 		$out = ['phase' => self::UNREACHABLE, 'busy' => 0, 'slots' => 0, 'decoded' => 0,
 			'slot_ctx' => 0, 'peak_ctx' => 0, 'gen_tps' => 0.0, 'prompt_tps' => 0.0];
 
-		$slots = $this->get("http://{$host}:{$port}/slots");
-		if ($slots === null) {
-			return $out;
-		}
-		$list = json_decode($slots, true);
-		if (!is_array($list)) {
+		$list = $this->slots($host, $port);
+		if ($list === null) {
 			return $out;
 		}
 		$out['phase'] = self::IDLE;
@@ -68,6 +64,22 @@ class ActivityProbe
 			$out['prompt_tps'] = (float)($g['llamacpp:prompt_tokens_seconds'] ?? 0.0);
 		}
 		return $out;
+	}
+
+	/**
+	 * A llama-server's own /slots list, or null when it cannot be read
+	 * (unreachable, --no-slots, not JSON).
+	 *
+	 * @return list<array<string,mixed>>|null
+	 */
+	public function slots(string $host, int $port): ?array
+	{
+		$body = $this->get("http://{$host}:{$port}/slots");
+		if ($body === null) {
+			return null;
+		}
+		$list = json_decode($body, true);
+		return is_array($list) ? $list : null;
 	}
 
 	/** @return array<string,float> Prometheus text format, unlabelled samples only. */
