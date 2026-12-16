@@ -2,7 +2,7 @@
 
 Branches: features land on `dev`; bug fixes go to `master` and are merged into `dev`.
 
-## Unreleased
+## 0.10.1 — 2026-12-16
 
 - New `GET /slots` on the web port: llama-server's own `/slots` for every
   ready model, joined into one list, each slot tagged with `preset_id`. With
